@@ -119,6 +119,10 @@ function createSupplementalHistoryStackCell(entries, lane, laneId) {
 
 function initializeSupplementalHistoryPages() {
     const amateurHistoryColors = ['#e6e9df', '#e4e8e9', '#ffebec', '#c1ffe4', '#e9e4d7', '#f2e0e2', '#f2e4dc', '#e5e8ef', '#e5e7ed', '#e5eadc', '#ece0d5'];
+    const amateurHistoryLaneColors = {
+        '合作金庫': '#96b59a',
+        '台灣電力': '#88a6c1'
+    };
     const pages = [
         {
             data: winterLeagueHistoryData,
@@ -167,7 +171,9 @@ function initializeSupplementalHistoryPages() {
                     laneMap.set(laneId, {
                         id: laneId,
                         label: entry.name,
-                        color: entry.color || (isWinterLeague ? undefined : amateurHistoryColors[laneMap.size % amateurHistoryColors.length])
+                        color: entry.color || (isWinterLeague
+                            ? undefined
+                            : amateurHistoryLaneColors[laneId] || amateurHistoryColors[laneMap.size % amateurHistoryColors.length])
                     });
                 }
             });
@@ -187,12 +193,43 @@ function initializeSupplementalHistoryPages() {
                 const aLaneIndex = lanes.findIndex(lane => lane.id === 'taipei-sports-a');
                 lanes.splice(aLaneIndex + 1, 0, bLane);
             }
+            if (selectedPeriod === 'early') {
+                const cooperativeIndex = lanes.findIndex(lane => lane.id === '合作金庫');
+                const powerIndex = lanes.findIndex(lane => lane.id === '台灣電力');
+                if (cooperativeIndex > powerIndex && powerIndex >= 0) {
+                    const [cooperativeLane] = lanes.splice(cooperativeIndex, 1);
+                    lanes.splice(powerIndex, 0, cooperativeLane);
+                }
+            }
             const armyLandIndex = lanes.findIndex(lane => lane.id === 'national-army-land');
             const armyAirIndex = lanes.findIndex(lane => lane.id === 'national-army-air');
             if (armyLandIndex >= 0 && armyAirIndex >= 0 && armyAirIndex !== armyLandIndex + 1) {
                 const [armyAirLane] = lanes.splice(armyAirIndex, 1);
                 const updatedArmyLandIndex = lanes.findIndex(lane => lane.id === 'national-army-land');
                 lanes.splice(updatedArmyLandIndex + 1, 0, armyAirLane);
+            }
+            if (selectedPeriod === 'recent') {
+                const preferredLaneOrder = [
+                    '合作金庫', '台灣電力',
+                    'national-army-land', 'national-army-air',
+                    'taipei-city', 'new-taipei-city', 'taoyuan-city', 'taichung-city',
+                    'tung-yue'
+                ];
+                const preferredLanes = preferredLaneOrder
+                    .map(laneId => lanes.find(lane => lane.id === laneId))
+                    .filter(Boolean);
+                const armyLandPosition = preferredLanes.findIndex(lane => lane.id === 'national-army-land');
+                if (armyLandPosition >= 0) {
+                    // Retain the historical gap so the national-team columns stay in their original positions.
+                    preferredLanes.splice(armyLandPosition, 0, {
+                        id: 'recent-gap-before-army',
+                        label: '前期保留欄'
+                    });
+                }
+                const preferredLaneIds = new Set(preferredLanes.map(lane => lane.id));
+                lanes.splice(0, lanes.length,
+                    ...preferredLanes,
+                    ...lanes.filter(lane => !preferredLaneIds.has(lane.id)));
             }
         }
         const table = body.closest('table');
